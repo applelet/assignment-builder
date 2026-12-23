@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#263238">
+    <meta name="description" content="Create, format, save and print assignments with Assignment Builder.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <title>ASSIGNMENT PDF GENERATOR</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:ital,wght@0,300..800;1,300..800&family=Roboto:wght@400;500;700;900&family=Open+Sans:wght@400;600;700;800&family=Lato:wght@400;700;900&family=Montserrat:wght@400;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&family=Source+Sans+3:wght@400;600;700;900&family=Nunito:wght@400;600;700;800;900&family=Raleway:wght@400;600;700;800;900&family=Merriweather:wght@400;700;900&family=Playfair+Display:wght@400;700;900&family=Oswald:wght@400;500;600;700&family=Ubuntu:wght@400;500;700&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans:wght@400;500;600;700;800;900&family=Work+Sans:wght@400;500;600;700;800;900&family=PT+Serif:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Crimson+Text:wght@400;600;700&family=Fira+Code:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Ubuntu+Mono:wght@400;700&family=Roboto+Mono:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar">
+        <div class="drag-handle" id="dragHandle">
+            <span></span><span></span><span></span>
+        </div>
+        
+        <!-- Row 1: Status & Basic Controls -->
+        <div class="toolbar-row">
+            <span class="status" id="editStatus">View</span>
+            <span class="context-hint" id="contextHint">Focus: <span id="contextName">None</span></span>
+            <button id="btnEdit" onclick="toggleEdit()">Enable Edit</button>
+            <button id="btnSideBySide" onclick="toggleSideBySide()" style="background:#6a1b9a;">Side-by-Side</button>
+            <button id="btnUploadImage" onclick="triggerImageUpload()" style="background:#e65100;">📷 Upload Image</button>
+            <button class="secondary" onclick="updatePageMargins(); window.print();">Print</button>
+            <button class="secondary" onclick="downloadTemplate()">Template</button>
+            <button class="secondary" id="btnExportHTML" onclick="exportStaticHTML()" title="Download a standalone HTML copy of the assignment">Export HTML</button>
+            <button class="secondary" onclick="importMarkdown()">Import</button>
+            <!-- Hidden file input for image upload -->
+            <input type="file" id="imageUploadInput" accept="image/*" multiple style="display:none;" onchange="handleImageUpload(event)">
+        </div>
+
+        
+        <!-- Row 2: Undo/Redo & Format -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Actions</span>
+            <button class="secondary" onclick="undoAction()">Undo</button>
+            <button class="secondary" onclick="redoAction()">Redo</button>
+            <select id="codeLanguage" title="Select code language"
+    style="max-width:145px;">
+    <option value="auto">Auto Detect</option>
+    <option value="html">HTML</option>
+    <option value="css">CSS</option>
+    <option value="javascript">JavaScript</option>
+    <option value="typescript">TypeScript</option>
+    <option value="json">JSON</option>
+    <option value="markdown">Markdown</option>
+    <option value="yaml">YAML</option>
+    <option value="graphql">GraphQL</option>
+</select>
+
+<button class="context-btn" id="ctxFormatC"
+    onclick="formatFocusedCode()">Format Code</button>
+            <button class="context-btn" id="ctxFormatAlgo" onclick="formatAlgorithm()">Format Algo</button>
+            <button class="context-btn" id="ctxRenderMD" onclick="renderFocusedMarkdown()">Render MD</button>
+            <button class="context-btn" id="ctxUnrenderMD" onclick="unrenderFocusedMarkdown()" style="background:#c62828;">Unrender MD</button>
+            <button class="danger" onclick="insertPageBreak()" style="background:#c62828;">⛔ Page Break</button>
+        </div>
+        
+        <!-- Row 3: Content Blocks -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Blocks</span>
+            <button class="context-btn" id="ctxHideBlock" onclick="hideFocusedBlock()" title="Hide the selected content block">Hide Block</button>
+            <button class="secondary" id="btnShowHidden" onclick="showHiddenBlocks()" title="View hidden blocks and restore one at the cursor">Show Hidden</button>
+            <button class="toolbar-action-btn custom-box-action" id="btnAddCustomBox" onclick="addCustomBox()" title="Insert an editable custom content box">+ Custom Box</button>
+            <button class="toolbar-action-btn add-section-action" id="btnAddQuickSection" onclick="addQuickSection()" title="Insert a heading and body section">+ Add Section</button>
+        </div>
+
+        <!-- Row 4: Table Controls -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Table</span>
+            <button class="context-btn" id="ctxAddRow" onclick="addTableRow()">+Row</button>
+            <button class="context-btn" id="ctxDeleteRow" onclick="deleteTableRow()">-Row</button>
+            <button class="context-btn" id="ctxAddCol" onclick="addTableColumn()">+Col</button>
+            <button class="context-btn" id="ctxDeleteCol" onclick="deleteTableColumn()">-Col</button>
+        </div>
+        
+        <!-- Row 4: Alignment & Weight -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Style</span>
+            <button class="context-btn" id="ctxAlignLeft" onclick="alignText('left')">L</button>
+            <button class="context-btn" id="ctxAlignCenter" onclick="alignText('center')">C</button>
+            <button class="context-btn" id="ctxAlignRight" onclick="alignText('right')">R</button>
+            <button class="context-btn" id="ctxAlignJustify" onclick="alignText('justify')">J</button>
+            <div class="weight-controls">
+                <button onclick="applyWeight('100')">Thin</button>
+                <button onclick="applyWeight('300')">Light</button>
+                <button onclick="applyWeight('400')" class="active-weight">Reg</button>
+                <button onclick="applyWeight('500')">Med</button>
+                <button onclick="applyWeight('700')">Bold</button>
+                <button onclick="applyWeight('900')">Black</button>
+            </div>
+        </div>
+        
+        <!-- Row 5: Fonts -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Fonts</span>
+            <div class="ctrl-group">
+                <label>Head</label>
+                <select id="headingFont" onchange="changeHeadingFont(this.value); saveSettings();">
+                    <option value="'Montserrat', sans-serif">Montserrat</option>
+                    <option value="'Roboto', sans-serif">Roboto</option>
+                    <option value="'Open Sans', sans-serif">Open Sans</option>
+                    <option value="'Lato', sans-serif">Lato</option>
+                    <option value="'Poppins', sans-serif">Poppins</option>
+                    <option value="'Source Sans 3', sans-serif">Source Sans 3</option>
+                    <option value="'Nunito', sans-serif">Nunito</option>
+                    <option value="'Raleway', sans-serif">Raleway</option>
+                    <option value="'Oswald', sans-serif">Oswald</option>
+                    <option value="'Ubuntu', sans-serif">Ubuntu</option>
+                    <option value="'Inter', sans-serif">Inter</option>
+                    <option value="'Noto Sans', sans-serif">Noto Sans</option>
+                    <option value="'Work Sans', sans-serif">Work Sans</option>
+                    <option value="'Playfair Display', serif">Playfair</option>
+                    <option value="'Merriweather', serif">Merriweather</option>
+                    <option value="'PT Serif', serif">PT Serif</option>
+                    <option value="'Libre Baskerville', serif">Libre</option>
+                    <option value="'Crimson Text', serif">Crimson</option>
+                </select>
+            </div>
+            <div class="ctrl-group">
+                <label>Body</label>
+                <select id="bodyFont" onchange="changeBodyFont(this.value); saveSettings();">
+                    <option value="'Merriweather', serif">Merriweather</option>
+                    <option value="'Roboto', sans-serif">Roboto</option>
+                    <option value="'Open Sans', sans-serif">Open Sans</option>
+                    <option value="'Lato', sans-serif">Lato</option>
+                    <option value="'Poppins', sans-serif">Poppins</option>
+                    <option value="'Source Sans 3', sans-serif">Source Sans 3</option>
+                    <option value="'Nunito', sans-serif">Nunito</option>
+                    <option value="'Raleway', sans-serif">Raleway</option>
+                    <option value="'Inter', sans-serif">Inter</option>
+                    <option value="'Noto Sans', sans-serif">Noto Sans</option>
+                    <option value="'Work Sans', sans-serif">Work Sans</option>
+                    <option value="'Playfair Display', serif">Playfair</option>
+                    <option value="'PT Serif', serif">PT Serif</option>
+                    <option value="'Libre Baskerville', serif">Libre</option>
+                    <option value="'Crimson Text', serif">Crimson</option>
+                    <option value="'Montserrat', sans-serif">Montserrat</option>
+                    <option value="'Ubuntu', sans-serif">Ubuntu</option>
+                    <option value="'Oswald', sans-serif">Oswald</option>
+                </select>
+            </div>
+            <div class="ctrl-group">
+                <label>Code</label>
+                <select id="codeFont" onchange="changeCodeFont(this.value); saveSettings();">
+                    <option value="'Google Sans Code', monospace">Google Sans Code</option>
+                    <option value="'Courier New', monospace">Courier New</option>
+                    <option value="'Consolas', monospace">Consolas</option>
+                    <option value="'Monaco', monospace">Monaco</option>
+                    <option value="'Menlo', monospace">Menlo</option>
+                    <option value="'Roboto Mono', monospace">Roboto Mono</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- Row 6: Sizes -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Sizes</span>
+            <div class="ctrl-group">
+                <label>Overall</label>
+                <select id="overallSize" onchange="changeOverallSize(this.value); saveSettings();">
+                    <option value="8">8</option>
+                    <option value="8.5">8.5</option>
+                    <option value="9">9</option>
+                    <option value="9.5">9.5</option>
+                    <option value="10">10</option>
+                    <option value="10.5">10.5</option>
+                    <option value="11" selected>11</option>
+                    <option value="11.5">11.5</option>
+                    <option value="12">12</option>
+                    <option value="12.5">12.5</option>
+                    <option value="13">13</option>
+                    <option value="13.5">13.5</option>
+                    <option value="14">14</option>
+                </select>
+            </div>
+            <div class="ctrl-group">
+                <label>Head</label>
+                <select id="headSize" onchange="changeHeadSize(this.value); saveSettings();">
+                    <option value="10">10</option>
+                    <option value="11">11</option>
+                    <option value="12">12</option>
+                    <option value="13">13</option>
+                    <option value="14">14</option>
+                    <option value="15">15</option>
+                    <option value="15.5" selected>15.5</option>
+                    <option value="16">16</option>
+                    <option value="17">17</option>
+                    <option value="18">18</option>
+                    <option value="19">19</option>
+                    <option value="20">20</option>
+                    <option value="21">21</option>
+                    <option value="22">22</option>
+                </select>
+            </div>
+            <div class="ctrl-group">
+                <label>Body</label>
+                <select id="bodySize" onchange="changeBodySize(this.value); saveSettings();">
+                    <option value="8">8</option>
+                    <option value="8.5">8.5</option>
+                    <option value="9">9</option>
+                    <option value="9.5">9.5</option>
+                    <option value="10">10</option>
+                    <option value="10.5">10.5</option>
+                    <option value="11" selected>11</option>
+                    <option value="11.5">11.5</option>
+                    <option value="12">12</option>
+                    <option value="12.5">12.5</option>
+                    <option value="13">13</option>
+                    <option value="13.5">13.5</option>
+                    <option value="14">14</option>
+                </select>
+            </div>
+            <div class="ctrl-group">
+                <label>Code</label>
+                <select id="codeSize" onchange="changeCodeSize(this.value); saveSettings();">
+                    <option value="8">8</option>
+                    <option value="8.5">8.5</option>
+                    <option value="9">9</option>
+                    <option value="9.5">9.5</option>
+                    <option value="10">10</option>
+                    <option value="10.5">10.5</option>
+                    <option value="11" selected>11</option>
+                    <option value="11.5">11.5</option>
+                    <option value="12">12</option>
+                    <option value="12.5">12.5</option>
+                    <option value="13">13</option>
+                </select>
+            </div>
+            <!-- Specific Section Size -->
+            <div class="ctrl-group" id="specificSizeGroup" style="display:none;border-color:#6a1b9a;">
+                <label style="color:#6a1b9a;">Specific</label>
+                <select id="specificSize" onchange="changeSpecificSize(this.value); saveSettings();">
+                    <option value="8">8</option>
+                    <option value="8.5">8.5</option>
+                    <option value="9">9</option>
+                    <option value="9.5">9.5</option>
+                    <option value="10">10</option>
+                    <option value="10.5">10.5</option>
+                    <option value="11" selected>11</option>
+                    <option value="11.5">11.5</option>
+                    <option value="12">12</option>
+                    <option value="12.5">12.5</option>
+                    <option value="13">13</option>
+                    <option value="13.5">13.5</option>
+                    <option value="14">14</option>
+                    <option value="14.5">14.5</option>
+                    <option value="15">15</option>
+                </select>
+            </div>
+            <!-- I/O Table Size Controls -->
+            <div class="ctrl-group" id="ioSizeGroup" style="display:none;border-color:#1565c0;">
+                <label style="color:#1565c0;">In</label>
+                <select id="ioInputSize" onchange="changeIOInputSize(this.value); saveSettings();">
+                    <option value="8">8</option>
+                    <option value="8.5">8.5</option>
+                    <option value="9">9</option>
+                    <option value="9.5">9.5</option>
+                    <option value="10">10</option>
+                    <option value="10.5" selected>10.5</option>
+                    <option value="11">11</option>
+                    <option value="11.5">11.5</option>
+                    <option value="12">12</option>
+                    <option value="12.5">12.5</option>
+                    <option value="13">13</option>
+                </select>
+                <label style="color:#2e7d32;">Out</label>
+                <select id="ioOutputSize" onchange="changeIOOutputSize(this.value); saveSettings();">
+                    <option value="8">8</option>
+                    <option value="8.5">8.5</option>
+                    <option value="9">9</option>
+                    <option value="9.5">9.5</option>
+                    <option value="10">10</option>
+                    <option value="10.5" selected>10.5</option>
+                    <option value="11">11</option>
+                    <option value="11.5">11.5</option>
+                    <option value="12">12</option>
+                    <option value="12.5">12.5</option>
+                    <option value="13">13</option>
+                </select>
+            </div>
+            <!-- I/O Font Style Controls -->
+            <div class="ctrl-group" id="ioFontGroup" style="display:none;border-color:#6a1b9a;">
+                <label style="color:#1565c0;">In Font</label>
+                <select id="ioInputFont" onchange="changeIOInputFont(this.value); saveSettings();">
+                    <option value="'Fira Code', monospace">Fira Code</option>
+                    <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+                    <option value="'Ubuntu Mono', monospace">Ubuntu Mono</option>
+                    <option value="'Roboto Mono', monospace">Roboto Mono</option>
+                    <option value="'Courier Prime', monospace">Courier Prime</option>
+                    <option value="'Google Sans Code', monospace">Google Sans Code</option>
+                    <option value="'Courier New', monospace">Courier New</option>
+                    <option value="'Consolas', monospace">Consolas</option>
+                    <option value="'Roboto', sans-serif">Roboto</option>
+                    <option value="'Open Sans', sans-serif">Open Sans</option>
+                    <option value="'Lato', sans-serif">Lato</option>
+                    <option value="'Source Sans 3', sans-serif">Source Sans 3</option>
+                    <option value="'Nunito', sans-serif">Nunito</option>
+                    <option value="'Inter', sans-serif">Inter</option>
+                    <option value="'Merriweather', serif">Merriweather</option>
+                </select>
+                <label style="color:#2e7d32;">Out Font</label>
+                <select id="ioOutputFont" onchange="changeIOOutputFont(this.value); saveSettings();">
+                    <option value="'Roboto', sans-serif">Roboto</option>
+                    <option value="'Open Sans', sans-serif">Open Sans</option>
+                    <option value="'Lato', sans-serif">Lato</option>
+                    <option value="'Source Sans 3', sans-serif">Source Sans 3</option>
+                    <option value="'Nunito', sans-serif">Nunito</option>
+                    <option value="'Inter', sans-serif">Inter</option>
+                    <option value="'Merriweather', serif">Merriweather</option>
+                    <option value="'Fira Code', monospace">Fira Code</option>
+                    <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+                    <option value="'Ubuntu Mono', monospace">Ubuntu Mono</option>
+                    <option value="'Roboto Mono', monospace">Roboto Mono</option>
+                    <option value="'Courier Prime', monospace">Courier Prime</option>
+                    <option value="'Google Sans Code', monospace">Google Sans Code</option>
+                    <option value="'Courier New', monospace">Courier New</option>
+                    <option value="'Consolas', monospace">Consolas</option>
+                </select>
+                <button onclick="applyIOStylesDirect()" style="background:#6a1b9a;font-size:8px;padding:2px 6px;height:20px;">Apply</button>
+            </div>
+        </div>
+        
+        <div class="toolbar-row tab-size-row">
+            <div class="ctrl-group tab-size-group">
+                <label for="codeTabSize">Tab Size</label>
+                <select id="codeTabSize"
+                    onchange="applyCodeTabSize(this.value); saveAppData();">
+                    <option value="2" selected>2 Spaces</option>
+                    <option value="4">4 Spaces</option>
+                    <option value="8">8 Spaces</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- Row 7: Margins & Gap Slider -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Layout</span>
+            <div class="ctrl-group">
+                <label>T</label>
+                <input type="number" id="marginTop" value="12" min="0" max="40" onchange="updatePageMargins(); saveSettings();">
+                <label>R</label>
+                <input type="number" id="marginRight" value="14" min="0" max="40" onchange="updatePageMargins(); saveSettings();">
+                <label>B</label>
+                <input type="number" id="marginBottom" value="12" min="0" max="40" onchange="updatePageMargins(); saveSettings();">
+                <label>L</label>
+                <input type="number" id="marginLeft" value="14" min="0" max="40" onchange="updatePageMargins(); saveSettings();">
+            </div>
+        </div>
+        
+        <!-- Row 7.5: Gap Controls - One Slider with 3 Modes -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Gap</span>
+            <div class="ctrl-group" style="min-width:220px;flex-wrap:wrap;gap:4px;padding:4px 6px;">
+                <label style="font-size:7px;color:#888;width:100%;margin-bottom:1px;">Target:</label>
+                <label style="font-size:8px;color:#1565c0;cursor:pointer;display:flex;align-items:center;gap:2px;">
+                    <input type="radio" name="gapMode" value="section" checked onchange="setGapMode('section')">
+                    Section
+                </label>
+                <label style="font-size:8px;color:#6a1b9a;cursor:pointer;display:flex;align-items:center;gap:2px;">
+                    <input type="radio" name="gapMode" value="heading" onchange="setGapMode('heading')">
+                    Head-Text
+                </label>
+                <label style="font-size:8px;color:#2e7d32;cursor:pointer;display:flex;align-items:center;gap:2px;">
+                    <input type="radio" name="gapMode" value="paragraph" onchange="setGapMode('paragraph')">
+                    Paragraph
+                </label>
+            </div>
+            <div class="ctrl-group" style="min-width:150px;">
+                <input type="range" id="gapSlider" min="0" max="30" value="12" step="1" 
+                       oninput="updateGapFromSlider(this.value);" style="width:80px;">
+                <span id="gapSliderLabel" style="font-size:8px;color:#aaa;min-width:25px;">12</span>
+            </div>
+            <button onclick="resetGaps()" style="background:#444;font-size:8px;padding:2px 6px;height:20px;">Reset</button>
+        </div>
+        
+        <!-- Row 8: Options & Zoom -->
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Options</span>
+            <div class="ctrl-group">
+                <input type="checkbox" id="preserveFormat" checked onchange="togglePreserveFormat(); saveSettings();">
+                <label for="preserveFormat">Preserve</label>
+            </div>
+            <div class="ctrl-group">
+                <input type="checkbox" id="wrapCode" onchange="toggleCodeWrap(); saveSettings();">
+                <label for="wrapCode">Wrap Code</label>
+                <input type="checkbox" id="wrapBody" onchange="toggleBodyWrap(); saveSettings();">
+                <label for="wrapBody">Wrap Body</label>
+            </div>
+            <div class="zoom-controls">
+                <button onclick="zoomToolbar(-0.1)">-</button>
+                <span class="zoom-level" id="zoomLevel">100%</span>
+                <button onclick="zoomToolbar(0.1)">+</button>
+            </div>
+            <button class="secondary" onclick="saveSettings()">💾 Save</button>
+            <button class="danger reset-action" onclick="resetContent()">
+    ↺ Reset
+</button>
+        </div>
+    </div>
+
+    <div class="page preserve-format" id="pageContent">
+        <!-- Content will be dynamically generated -->
+    </div>
+
+<!-- Prettier standalone engine -->
+<script src="libs/prettier/standalone.js"></script>
+
+<!-- Prettier language plugins -->
+<script src="libs/prettier/plugins/estree.js"></script>
+<script src="libs/prettier/plugins/babel.js"></script>
+<script src="libs/prettier/plugins/html.js"></script>
+<script src="libs/prettier/plugins/postcss.js"></script>
+<script src="libs/prettier/plugins/markdown.js"></script>
+<script src="libs/prettier/plugins/yaml.js"></script>
+<script src="libs/prettier/plugins/graphql.js"></script>
+
+<!-- Main application -->
+<script src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('PWA service worker registration failed:', err)));
+}
+</script>
+</body>
+</html>

@@ -827,6 +827,7 @@
 
 
         .line-numbers {
+            line-height: 1.35em;
             background: #f0f0f0;
             color: #555;
             text-align: right;
@@ -837,12 +838,17 @@
             white-space: pre !important;
         }
         .line-numbers span {
-            display: block;
-            height: 1.35em;
-            line-height: 1.35em;
-        }
+    display: block;
+    line-height: 1.35em;
+    box-sizing: border-box;
+}
+
+.code-leading-indent {
+    white-space: pre !important;
+}
 
         .code-content {
+            line-height: 1.35em;
             padding: 6px 10px;
             white-space: pre !important;
             flex: 1;
@@ -1240,3 +1246,12 @@
     .code-container, .code-terminal-wrapper, .image-panel, .io-table,
     .ab-custom-box, .ab-quick-section { border-radius: var(--ab-content-radius) !important; }
 }
+
+
+/* Imported Markdown sections retain readable formatting without replacing the custom parser. */
+.ab-imported-section { font-family: inherit; font-size: inherit; line-height: 1.4; margin: 4pt 0 8pt; }
+.ab-imported-section h1, .ab-imported-section h2, .ab-imported-section h3,
+.algorithm h1, .algorithm h2, .algorithm h3 { margin: 5pt 0 3pt; font-family: inherit; }
+.ab-imported-section p, .algorithm p { margin: 2pt 0; }
+.ab-imported-section pre, .algorithm pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-container { border: 1.4px solid #333; border-radius: 8px; overflow: hidden; margin: 5px 0 8px; }

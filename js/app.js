@@ -248,7 +248,7 @@ function getSettingsObject() {
         gapParagraph: gapValues.paragraph || 2,
         gapMode: currentGapMode || 'section',
         preserve: document.getElementById('preserveFormat')?.checked !== false,
-        wrapCode: document.getElementById('wrapCode')?.checked || false,
+        wrapCode: document.getElementById('wrapCode')?.checked !== false,
         wrapBody: document.getElementById('wrapBody')?.checked || false,
         sideBySideMode: sideBySideMode || false,
         codeTerminalSplit: codeTerminalSplit || 68
@@ -514,68 +514,126 @@ function populateFontSelectors() {
 // SECTION 7: MARKDOWN PARSER (CLEAN, NO AUTO PAGE BREAKS)
 // ================================================================
 function parseMarkdown(md) {
-    const lines = md.split('\n');
+    const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
     const sections = {};
+    const sectionTitles = {};
+    const sectionOrder = [];
     let currentSection = null;
     let currentContent = [];
     let title = 'Assignment';
+    let titleFound = false;
     let pendingPageBreak = false;
-    const pageBreakBeforeSections = []; // list of section names with a break before
-    
+    const pageBreakBeforeSections = [];
+
+    const aliases = {
+        'question': 'question',
+        'problem statement': 'question',
+        'problem': 'question',
+        'algorithm': 'algorithm',
+        'source code': 'source_code',
+        'source': 'source_code',
+        'code': 'source_code',
+        'preview': 'preview',
+        'website output': 'preview',
+        'result output': 'result_output',
+        'sample output': 'result_output',
+        'output': 'result_output',
+        'input/output': 'input_output',
+        'input output': 'input_output',
+        'discussion': 'discussion'
+    };
+
+    const cleanHeading = value => value.trim().replace(/:$/, '').replace(/\s+/g, ' ').toLowerCase();
+    const slugify = value => value.toLowerCase().trim()
+        .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'section';
+
+    function saveCurrent() {
+        if (!currentSection) return;
+        const value = currentContent.join('\n').replace(/^\n+|\n+$/g, '');
+        if (Object.prototype.hasOwnProperty.call(sections, currentSection) && value) {
+            sections[currentSection] += '\n\n' + value;
+        } else if (!Object.prototype.hasOwnProperty.call(sections, currentSection)) {
+            sections[currentSection] = value;
+        }
+        if (!sectionOrder.includes(currentSection)) sectionOrder.push(currentSection);
+        currentContent = [];
+    }
+
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const trimmed = line.trim();
-        
-        // Page break detection
-        if (trimmed === '<page-break>') {
+        if (!trimmed) {
+            if (currentSection) currentContent.push('');
+            continue;
+        }
+
+        if (/^<page-break>$/i.test(trimmed)) {
             pendingPageBreak = true;
-            // If we were in a section, save it (but we'll need to mark the next section)
-            // We'll handle it when we start the next section
             continue;
         }
-        
-        if (!trimmed) continue;
-        
-        // Title
-        if (line.startsWith('# ') && !line.startsWith('###')) {
-            title = line.replace('# ', '').trim();
-            continue;
-        }
-        
-        // Separators
-        if (trimmed === '---' || trimmed === '***') continue;
-        
-        // Section heading
-        const sectionMatch = line.match(/^###\s+(.+?)$/);
-        if (sectionMatch) {
-            // Save previous section
-            if (currentSection && currentContent.length > 0) {
-                sections[currentSection] = currentContent.join('\n').trim();
+        if (/^(---+|\*\*\*+|___+)\s*$/.test(trimmed) && currentSection !== 'result_output') continue;
+
+        const heading = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
+        if (heading) {
+            const level = heading[1].length;
+            const headingText = heading[2].trim();
+            const normalized = cleanHeading(headingText);
+            const mapped = aliases[normalized];
+
+            // Only the first H1 is the document title. Later H1s may be real sections.
+            if (level === 1 && !titleFound) {
+                title = headingText;
+                titleFound = true;
+                continue;
             }
-            currentSection = sectionMatch[1].toLowerCase().replace(/\s+/g, '_');
-            currentContent = [];
-            
-            // If we had a pending page break, mark this section
+
+            // Headings such as "Algorithm : Array_Operations" and "FUNCTION: ..."
+            // are nested content inside the Algorithm section, not separate sections.
+            const isAlgorithmSubheading = currentSection === 'algorithm' &&
+                (/^function\s*:/i.test(headingText) || /^algorithm\s*:/i.test(headingText));
+            if (isAlgorithmSubheading) {
+                currentContent.push(line);
+                continue;
+            }
+
+            if (mapped) {
+                saveCurrent();
+                currentSection = mapped;
+                sectionTitles[mapped] = ({
+                    question: 'QUESTION', algorithm: 'ALGORITHM', source_code: 'SOURCE CODE',
+                    preview: 'PREVIEW', result_output: 'RESULT OUTPUT',
+                    input_output: 'INPUT / OUTPUT', discussion: 'DISCUSSION'
+                })[mapped];
+                if (pendingPageBreak) {
+                    pageBreakBeforeSections.push(currentSection);
+                    pendingPageBreak = false;
+                }
+                continue;
+            }
+
+            // Preserve ordinary nested headings within algorithm text. Other unknown
+            // headings become custom sections instead of being silently discarded.
+            if (currentSection === 'algorithm' && level >= 3) {
+                currentContent.push(line);
+                continue;
+            }
+
+            // A later H1 or an unrecognized H2/H3 starts a custom section.
+            saveCurrent();
+            currentSection = slugify(headingText);
+            sectionTitles[currentSection] = headingText;
             if (pendingPageBreak) {
                 pageBreakBeforeSections.push(currentSection);
                 pendingPageBreak = false;
             }
             continue;
         }
-        
-        // Content inside a section
-        if (currentSection) {
-            currentContent.push(line);
-        }
+
+        if (currentSection) currentContent.push(line);
     }
-    
-    // Save last section
-    if (currentSection && currentContent.length > 0) {
-        sections[currentSection] = currentContent.join('\n').trim();
-        // If a page break was pending at the end (after last section), ignore it
-    }
-    
-    return { title, sections, pageBreakBeforeSections };
+
+    saveCurrent();
+    return { title, sections, sectionTitles, sectionOrder, pageBreakBeforeSections };
 }
 
 // ================================================================
@@ -650,12 +708,22 @@ function formatAlgorithmText(text) {
     return result.join('\n');
 }
 
+function normalizeFencedCodeContent(code) {
+    return String(code || '').replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+}
+
+function stripOuterCodeFence(content) {
+    const text = String(content || '').replace(/\r\n?/g, '\n');
+    const match = text.match(/^\s*```[^\n]*\n([\s\S]*?)\n```\s*$/);
+    return match ? match[1] : text.replace(/^\s*```[^\n]*\n?/, '').replace(/\n?```\s*$/, '');
+}
+
 // ================================================================
 // SECTION 10: RENDER ENGINE (CLEAN, NO AUTO PAGE BREAKS)
 // ================================================================
 function renderAssignment(markdown) {
     const parsed = parseMarkdown(markdown);
-    const { title, sections, pageBreakBeforeSections } = parsed;
+    const { title, sections, sectionTitles = {}, sectionOrder: parsedOrder = [], pageBreakBeforeSections } = parsed;
     const page = document.getElementById('pageContent');
     
     page.innerHTML = '';
@@ -680,11 +748,13 @@ function renderAssignment(markdown) {
     }
     
     // New section order for Web Dev assignments
-    const sectionOrder = ['question', 'source_code', 'preview', 'discussion'];
-    // Keep legacy aliases so old markdown still partially works
-    if (sections['problem_statement'] && !sections['question']) {
-        sections['question'] = sections['problem_statement'];
-    }
+    // Keep legacy aliases and preserve every imported section in document order.
+    if (sections['problem_statement'] && !sections['question']) sections['question'] = sections['problem_statement'];
+    if (sections['input/output'] && !sections['input_output']) sections['input_output'] = sections['input/output'];
+    const preferredOrder = ['question', 'algorithm', 'source_code', 'input_output', 'result_output', 'preview', 'discussion'];
+    const sectionOrder = [...preferredOrder.filter(name => Object.prototype.hasOwnProperty.call(sections, name)),
+        ...parsedOrder.filter(name => Object.prototype.hasOwnProperty.call(sections, name) && !preferredOrder.includes(name)),
+        ...Object.keys(sections).filter(name => !preferredOrder.includes(name) && !parsedOrder.includes(name))];
     let sideBySideRendered = false;
     
     sectionOrder.forEach(sectionName => {
@@ -692,7 +762,7 @@ function renderAssignment(markdown) {
         if (!content) return;
         
         // Side-by-side is less relevant now (no terminal). Skip the old I/O path.
-        if (sideBySideMode && sectionName === 'source_code' && sections['input/output']) {
+        if (sideBySideMode && sectionName === 'source_code' && sections['input_output']) {
             // Insert page break if marked for source
             if (pageBreakBeforeSections.includes(sectionName)) {
                 const wrapper = document.createElement('div');
@@ -720,8 +790,8 @@ function renderAssignment(markdown) {
             page.appendChild(titleEl);
             
             const codeMatch = content.match(/```(\w*)\n([\s\S]*?)```/);
-            const codeContent = codeMatch ? codeMatch[2].trim() : content;
-            const ioContent = sections['input/output'];
+            const codeContent = codeMatch ? normalizeFencedCodeContent(codeMatch[2]) : content;
+            const ioContent = sections['input_output'];
             
             const combined = createSideBySideBlock(codeContent, ioContent);
             page.appendChild(combined);
@@ -730,7 +800,7 @@ function renderAssignment(markdown) {
         }
         
         // Skip classic input/output section when side-by-side already rendered it
-        if (sideBySideMode && sectionName === 'input/output' && sideBySideRendered) {
+        if (sideBySideMode && sectionName === 'input_output' && sideBySideRendered) {
             return;
         }
         
@@ -763,16 +833,26 @@ function renderAssignment(markdown) {
                 titleText = 'QUESTION';
                 break;
             case 'source_code':
-                titleText = 'SOURCE';
+                titleText = 'SOURCE CODE';
                 break;
             case 'preview':
                 titleText = 'PREVIEW';
+                break;
+            case 'algorithm':
+                titleText = 'ALGORITHM';
+                break;
+            case 'input_output':
+                titleText = 'INPUT / OUTPUT';
+                break;
+            case 'result_output':
+                titleText = 'RESULT OUTPUT';
                 break;
             case 'discussion':
                 titleText = 'DISCUSSION';
                 break;
             default:
-                return;
+                titleText = sectionTitles[sectionName] || sectionName.replace(/_/g, ' ').toUpperCase();
+                break;
         }
         const titleEl = document.createElement('div');
         titleEl.className = 'section-title';
@@ -780,7 +860,7 @@ function renderAssignment(markdown) {
         titleEl.setAttribute('data-field', `heading-${sectionName}`);
         // Mark classic sections so CSS can hide them if needed
         if (sectionName === 'source_code') titleEl.classList.add('classic-source-section');
-        if (sectionName === 'input/output') titleEl.classList.add('classic-io-section');
+        if (sectionName === 'input_output') titleEl.classList.add('classic-io-section');
         titleEl.textContent = titleText;
         page.appendChild(titleEl);
         
@@ -792,21 +872,47 @@ function renderAssignment(markdown) {
                 el.className = 'problem-statement';
                 el.setAttribute('contenteditable', 'false');
                 el.setAttribute('data-field', 'problem');
-                el.innerHTML = content.replace(/\n/g, '<br>');
+                el.appendChild(buildMarkdownFragment(content));
                 page.appendChild(el);
+                break;
+            }
+            case 'algorithm': {
+                const el = document.createElement('div');
+                el.className = 'algorithm';
+                el.setAttribute('contenteditable', 'false');
+                el.setAttribute('data-field', 'algorithm');
+                el.appendChild(buildMarkdownFragment(content));
+                page.appendChild(el);
+                break;
+            }
+            case 'result_output':
+            case 'input_output': {
+                const terminal = document.createElement('div');
+                terminal.className = 'terminal-container';
+                const terminalHeader = document.createElement('div');
+                terminalHeader.className = 'terminal-header';
+                terminalHeader.textContent = sectionName === 'result_output' ? 'RESULT OUTPUT' : 'INPUT / OUTPUT';
+                const terminalContent = document.createElement('div');
+                terminalContent.className = 'terminal-content';
+                terminalContent.setAttribute('contenteditable', 'false');
+                terminalContent.setAttribute('data-field', sectionName === 'result_output' ? 'result-output' : 'terminal');
+                terminalContent.textContent = stripOuterCodeFence(content);
+                terminal.append(terminalHeader, terminalContent);
+                page.appendChild(terminal);
                 break;
             }
             case 'source_code': {
                 // Classic full-width code (HTML/CSS)
                 const codeMatch = content.match(/```(\w*)\n([\s\S]*?)```/);
-                const codeContent = codeMatch ? codeMatch[2].trim() : content;
+                const codeContent = codeMatch ? normalizeFencedCodeContent(codeMatch[2]) : content;
                 
                 const codeContainer = document.createElement('div');
                 codeContainer.className = 'code-container classic-source-section';
                 
                 const codeHeader = document.createElement('div');
                 codeHeader.className = 'code-header';
-                codeHeader.innerHTML = `<span>HTML / CSS Source Code</span>`;
+                const sourceLanguage = codeMatch && codeMatch[1] ? codeMatch[1].toUpperCase() : '';
+                codeHeader.innerHTML = `<span>${sourceLanguage ? sourceLanguage + ' ' : ''}Source Code</span>`;
                 codeContainer.appendChild(codeHeader);
                 
                 const codeBlock = document.createElement('div');
@@ -952,17 +1058,16 @@ function renderAssignment(markdown) {
                 discEl.className = 'discussion';
                 discEl.setAttribute('contenteditable', 'false');
                 discEl.setAttribute('data-field', 'discussion');
-                const paragraphs = content.split('\n\n').filter(p => p.trim());
-                if (paragraphs.length > 0) {
-                    paragraphs.forEach(p => {
-                        const pEl = document.createElement('p');
-                        pEl.innerHTML = p.trim().replace(/\n/g, '<br>');
-                        discEl.appendChild(pEl);
-                    });
-                } else {
-                    discEl.innerHTML = content.replace(/\n/g, '<br>');
-                }
+                discEl.appendChild(buildMarkdownFragment(content));
                 page.appendChild(discEl);
+                break;
+            }
+            default: {
+                const custom = document.createElement('div');
+                custom.className = 'ab-imported-section';
+                custom.setAttribute('data-field', sectionName);
+                custom.appendChild(buildMarkdownFragment(content));
+                page.appendChild(custom);
                 break;
             }
         }
@@ -1014,17 +1119,83 @@ function parseTableRow(row) {
 function updateLineNumbersFor(codeEl) {
     const block = codeEl.closest('.code-block');
     if (!block) return;
+    
     const numbersEl = block.querySelector('.line-numbers');
     if (!numbersEl) return;
-    const text = codeEl.textContent || '';
+    
+    const text = (codeEl.textContent || '').replace(/\r\n?/g, '\n');
     const lines = text.split('\n');
-    const count = Math.max(lines.length, 1);
+    
+    const computed = window.getComputedStyle(codeEl);
+    const lineHeightPx =
+        parseFloat(computed.lineHeight) ||
+        (parseFloat(computed.fontSize) * 1.35) ||
+        18;
+    
+    const paddingLeft = parseFloat(computed.paddingLeft) || 0;
+    const paddingRight = parseFloat(computed.paddingRight) || 0;
+    
+    const availableWidth = Math.max(
+        20,
+        codeEl.clientWidth - paddingLeft - paddingRight
+    );
+    
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    if (ctx) ctx.font = computed.font;
+    
+    const charWidth = ctx ?
+        (ctx.measureText('0').width || 8) :
+        8;
+    
+    const tabSize = Number(codeEl.style.tabSize || codeTabSize) || 2;
+    const tabWidth = charWidth * tabSize;
+    
+    const wrapping =
+        document.getElementById('wrapCode')?.checked ||
+        codeEl.closest('#pageContent')?.classList.contains('wrap-code');
+    
     numbersEl.innerHTML = '';
-    for (let i = 1; i <= count; i++) {
-        const span = document.createElement('span');
-        span.textContent = i;
-        numbersEl.appendChild(span);
-    }
+    numbersEl.style.lineHeight = lineHeightPx + 'px';
+    
+    let visualLineNumber = 1;
+    
+    lines.forEach(line => {
+        let visualRows = 1;
+        
+        if (wrapping && line.length) {
+            let width = 0;
+            
+            for (const char of line) {
+                if (char === '\t') {
+                    width += tabWidth - (width % tabWidth);
+                } else if (ctx) {
+                    width += ctx.measureText(char).width;
+                } else {
+                    width += charWidth;
+                }
+            }
+            
+            visualRows = Math.max(
+                1,
+                Math.ceil(width / availableWidth)
+            );
+        }
+        
+        // Create a separate number for EVERY visual row
+        for (let row = 0; row < visualRows; row++) {
+            const span = document.createElement('span');
+            
+            span.textContent = visualLineNumber++;
+            span.style.display = 'block';
+            span.style.height = lineHeightPx + 'px';
+            span.style.lineHeight = lineHeightPx + 'px';
+            span.style.boxSizing = 'border-box';
+            
+            numbersEl.appendChild(span);
+        }
+    });
 }
 
 // Line numbers are generated UI, so rebuild them after any HTML snapshot restore.
@@ -2021,12 +2192,54 @@ async function formatFocusedCode() {
         graphql: 'graphql'
     };
     
-    const parser = parserMap[language];
+    // C / C++ formatting using ClangFormat
+if (language === 'c' || language === 'cpp') {
     
-    if (!parser) {
-        alert('This language is not currently supported.');
+    if (!window.clangFormatReady || !window.clangFormatSource) {
+        alert('ClangFormat is not ready. Please reload the application.');
         return;
     }
+    
+    try {
+        const status = document.getElementById('editStatus');
+        status.textContent = 'Formatting C code...';
+        
+        const filename = language === 'cpp' ? 'main.cpp' : 'main.c';
+        
+        const formatted = window.clangFormatSource(
+            el.textContent,
+            filename,
+            codeTabSize || 4
+        );
+        
+        el.textContent = formatted.trimEnd();
+        
+        updateLineNumbersFor(el);
+        saveState();
+        saveAppData();
+        
+        status.textContent = 'C code formatted successfully!';
+        
+        setTimeout(() => {
+            status.textContent = editMode ? 'Edit ON' : 'View';
+        }, 1800);
+        
+    } catch (error) {
+        console.error('ClangFormat error:', error);
+        alert('C formatting failed: ' + error.message);
+        document.getElementById('editStatus').textContent =
+            editMode ? 'Edit ON' : 'View';
+    }
+    
+    return;
+}
+
+const parser = parserMap[language];
+
+if (!parser) {
+    alert('This language is not currently supported.');
+    return;
+}
     
     try {
         
@@ -2476,6 +2689,50 @@ function restoreHiddenBlock(item) {
     if (restored && restored.isConnected) restored.focus();
 }
 
+function insertNewBlockAtCursor(block) {
+    const page = document.getElementById('pageContent');
+    const storage = page.querySelector(':scope > [data-ab-hidden-storage]');
+    const range = lastEditorRange && lastEditorRange.cloneRange();
+    const node = range && range.startContainer;
+    const element = node ? (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement) : null;
+
+    if (range && node && page.contains(node) && !(element && element.closest('[data-ab-hidden-storage]'))) {
+        // Do not insert a new content block inside the literal code/terminal text area.
+        const protectedContent = element && element.closest('.code-content, .terminal-content');
+        const existingCustomBlock = element && element.closest('.ab-custom-box, .ab-quick-section');
+        const protectedWrapper = protectedContent && protectedContent.closest('.code-container, .code-terminal-wrapper, .terminal-container');
+        const anchorBlock = protectedWrapper || existingCustomBlock;
+
+        if (anchorBlock) {
+            let topLevel = anchorBlock;
+            while (topLevel.parentElement && topLevel.parentElement !== page) topLevel = topLevel.parentElement;
+            if (topLevel.parentElement === page) {
+                page.insertBefore(block, topLevel.nextSibling || storage || null);
+                return;
+            }
+        } else {
+            // Match the Page Break behaviour: insert at the actual saved caret range.
+            range.insertNode(block);
+            return;
+        }
+    }
+    page.insertBefore(block, storage || null);
+}
+
+function focusEditableAtEnd(element) {
+    if (!element) return;
+    element.focus();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    lastEditorRange = range.cloneRange();
+    lastFocusedElement = element;
+    selectedBlockElement = element;
+}
+
 function addCustomBox() {
     if (!requireEditModeForBlockAction()) return;
     const box = document.createElement('div');
@@ -2502,9 +2759,8 @@ function addCustomBox() {
     heading.style.fontSize = (document.getElementById('bodySize')?.value || '11') + 'pt';
     body.style.fontFamily = bodyFont;
     body.style.fontSize = (document.getElementById('bodySize')?.value || '11') + 'pt';
-    document.getElementById('pageContent').appendChild(box);
-    heading.focus();
-    lastFocusedElement = heading;
+    insertNewBlockAtCursor(box);
+    focusEditableAtEnd(heading);
     saveState();
     saveAppData();
 }
@@ -2534,9 +2790,8 @@ function addQuickSection() {
     heading.style.fontSize = (document.getElementById('bodySize')?.value || '11') + 'pt';
     body.style.fontFamily = bodyFont;
     body.style.fontSize = (document.getElementById('bodySize')?.value || '11') + 'pt';
-    document.getElementById('pageContent').appendChild(section);
-    heading.focus();
-    lastFocusedElement = heading;
+    insertNewBlockAtCursor(section);
+    focusEditableAtEnd(heading);
     saveState();
     saveAppData();
 }
@@ -2823,7 +3078,7 @@ function resetContent() {
     });
     
     document.getElementById('preserveFormat').checked = true;
-    document.getElementById('wrapCode').checked = false;
+    document.getElementById('wrapCode').checked = true; toggleCodeWrap();
     document.getElementById('wrapBody').checked = false;
     
     const sideBtn = document.getElementById('btnSideBySide');
@@ -3028,7 +3283,7 @@ document.addEventListener('selectionchange', captureEditorInsertionRange);
 
 document.addEventListener('mousedown', function(e) {
     const target = e.target;
-    if (target.closest('#btnShowHidden')) captureEditorInsertionRange();
+    if (target.closest('#btnShowHidden, #btnAddQuickSection, #btnAddCustomBox')) captureEditorInsertionRange();
     const isEditable = target.matches('[contenteditable="true"]') ||
         target.matches('[data-field]') ||
         target.closest('[contenteditable="true"]') ||
@@ -3113,6 +3368,50 @@ document.addEventListener('input', function(e) {
     }
 });
 
+// Preserve spaces typed at the very beginning of a source-code line.
+document.addEventListener('beforeinput', function(e) {
+    const codeEl = e.target.closest?.('.code-content');
+    
+    if (!codeEl || !editMode ||
+        e.inputType !== 'insertText' ||
+        !/^ +$/.test(e.data || '')) return;
+    
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    
+    const range = selection.getRangeAt(0);
+    
+    if (!codeEl.contains(range.startContainer)) return;
+    
+    const beforeCaret = range.cloneRange();
+    beforeCaret.selectNodeContents(codeEl);
+    beforeCaret.setEnd(range.startContainer, range.startOffset);
+    
+    const linePrefix = (
+        beforeCaret.toString().replace(/\r/g, '').split('\n').pop() || ''
+    );
+    
+    if (!/^\s*$/.test(linePrefix)) return;
+    
+    e.preventDefault();
+    
+    range.deleteContents();
+    
+    const indent = document.createElement('span');
+    indent.className = 'code-leading-indent';
+    indent.style.whiteSpace = 'pre';
+    indent.textContent = e.data;
+    
+    range.insertNode(indent);
+    range.setStartAfter(indent);
+    range.collapse(true);
+    
+    selection.removeAllRanges();
+    selection.addRange(range);
+    
+    codeEl.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
 // ================================================================
 // SECTION 30: INIT
 // ================================================================
@@ -3136,6 +3435,10 @@ function init() {
             // would discard manual page breaks and other DOM-only edits.
         }, 200);
     }
+    
+    toggleCodeWrap();
+setTimeout(refreshAllLineNumbers, 250);
+
     // Always apply margins (both screen padding and @page rule)
     setTimeout(updatePageMargins, 300);
     

@@ -1,5 +1,7 @@
 Assignment Builder – Batch 4
 
+https://applelet.github.io/assignment-builder/
+
 Changes in this batch
 - Added PWA support: web app manifest, service worker, offline app-shell caching and install icons.
 - Added an Export HTML button that downloads a standalone HTML document containing the current assignment, embedded app CSS, runtime print-margin/spacing rules, and embedded image data already present in the document. Hidden blocks and editor-only controls are excluded.

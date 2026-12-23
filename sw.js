@@ -1,4 +1,4 @@
-const CACHE_NAME = 'assignment-builder-shell-v4';
+const CACHE_NAME = 'assignment-builder-shell-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,15 +8,17 @@ const APP_SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './libs/prettier/standalone.js',
+  './libs/clang-format/clang-format-web.js',
+  './libs/clang-format/clang-format.js',
+  './libs/clang-format/clang-format-binding.js',
+  './libs/clang-format/clang-format.wasm',
   './libs/prettier/plugins/estree.js',
   './libs/prettier/plugins/babel.js',
   './libs/prettier/plugins/html.js',
   './libs/prettier/plugins/postcss.js',
   './libs/prettier/plugins/markdown.js',
   './libs/prettier/plugins/yaml.js',
-  './libs/prettier/plugins/graphql.js',
-  './libs/clang-format/clang-format-web.js',
-'./libs/clang-format/clang-format.wasm',
+  './libs/prettier/plugins/graphql.js'
 ];
 
 self.addEventListener('install', event => {

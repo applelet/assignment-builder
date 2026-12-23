@@ -1119,82 +1119,45 @@ function parseTableRow(row) {
 function updateLineNumbersFor(codeEl) {
     const block = codeEl.closest('.code-block');
     if (!block) return;
-    
     const numbersEl = block.querySelector('.line-numbers');
     if (!numbersEl) return;
-    
+
     const text = (codeEl.textContent || '').replace(/\r\n?/g, '\n');
     const lines = text.split('\n');
-    
     const computed = window.getComputedStyle(codeEl);
-    const lineHeightPx =
-        parseFloat(computed.lineHeight) ||
-        (parseFloat(computed.fontSize) * 1.35) ||
-        18;
-    
+    const lineHeightPx = parseFloat(computed.lineHeight) || (parseFloat(computed.fontSize) * 1.35) || 18;
     const paddingLeft = parseFloat(computed.paddingLeft) || 0;
     const paddingRight = parseFloat(computed.paddingRight) || 0;
-    
-    const availableWidth = Math.max(
-        20,
-        codeEl.clientWidth - paddingLeft - paddingRight
-    );
-    
+    const availableWidth = Math.max(20, codeEl.clientWidth - paddingLeft - paddingRight);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    
     if (ctx) ctx.font = computed.font;
-    
-    const charWidth = ctx ?
-        (ctx.measureText('0').width || 8) :
-        8;
-    
-    const tabSize = Number(codeEl.style.tabSize || codeTabSize) || 2;
-    const tabWidth = charWidth * tabSize;
-    
-    const wrapping =
-        document.getElementById('wrapCode')?.checked ||
-        codeEl.closest('#pageContent')?.classList.contains('wrap-code');
-    
+    const charWidth = ctx ? (ctx.measureText('0').width || 8) : 8;
+    const tabWidth = charWidth * (Number(codeEl.style.tabSize || codeTabSize) || 2);
+    const wrapping = document.getElementById('wrapCode')?.checked || codeEl.closest('#pageContent')?.classList.contains('wrap-code');
+
     numbersEl.innerHTML = '';
     numbersEl.style.lineHeight = lineHeightPx + 'px';
-    
-    let visualLineNumber = 1;
-    
-    lines.forEach(line => {
+    lines.forEach((line, index) => {
         let visualRows = 1;
-        
         if (wrapping && line.length) {
             let width = 0;
-            
-            for (const char of line) {
-                if (char === '\t') {
-                    width += tabWidth - (width % tabWidth);
-                } else if (ctx) {
-                    width += ctx.measureText(char).width;
-                } else {
-                    width += charWidth;
+            if (ctx) {
+                for (const char of line) {
+                    if (char === '\t') width += tabWidth - (width % tabWidth);
+                    else width += ctx.measureText(char).width;
                 }
+            } else {
+                width = line.length * charWidth;
             }
-            
-            visualRows = Math.max(
-                1,
-                Math.ceil(width / availableWidth)
-            );
+            visualRows = Math.max(1, Math.ceil(width / availableWidth));
         }
-        
-        // Create a separate number for EVERY visual row
-        for (let row = 0; row < visualRows; row++) {
-            const span = document.createElement('span');
-            
-            span.textContent = visualLineNumber++;
-            span.style.display = 'block';
-            span.style.height = lineHeightPx + 'px';
-            span.style.lineHeight = lineHeightPx + 'px';
-            span.style.boxSizing = 'border-box';
-            
-            numbersEl.appendChild(span);
-        }
+        const span = document.createElement('span');
+        span.textContent = index + 1;
+        span.style.display = 'block';
+        span.style.height = (lineHeightPx * visualRows) + 'px';
+        span.style.lineHeight = lineHeightPx + 'px';
+        numbersEl.appendChild(span);
     });
 }
 
@@ -2025,7 +1988,7 @@ function updateContext(element) {
         specificSizeGroup.style.display = 'flex';
         ioSizeGroup.style.display = 'none';
         ioFontGroup.style.display = 'none';
-        if (isRendered) document.getElementById('ctxUnrenderMD').classList.add('active');
+        if (isRendered) { document.getElementById('ctxUnrenderMD').classList.add('active'); document.getElementById('ctxEditRawParagraph').classList.add('active'); }
     } else if (isAlgorithm) {
         focusedSectionType = 'algorithm';
         contextName.textContent = 'Algorithm';
@@ -2047,7 +2010,7 @@ function updateContext(element) {
         focusedSectionType = 'problem-statement';
         contextName.textContent = 'Problem';
         document.getElementById('ctxRenderMD').classList.add('active');
-        if (isRendered) document.getElementById('ctxUnrenderMD').classList.add('active');
+        if (isRendered) { document.getElementById('ctxUnrenderMD').classList.add('active'); document.getElementById('ctxEditRawParagraph').classList.add('active'); }
         specificSizeGroup.style.display = 'flex';
         ioSizeGroup.style.display = 'none';
         ioFontGroup.style.display = 'none';
@@ -2055,7 +2018,7 @@ function updateContext(element) {
         focusedSectionType = 'discussion';
         contextName.textContent = 'Discussion';
         document.getElementById('ctxRenderMD').classList.add('active');
-        if (isRendered) document.getElementById('ctxUnrenderMD').classList.add('active');
+        if (isRendered) { document.getElementById('ctxUnrenderMD').classList.add('active'); document.getElementById('ctxEditRawParagraph').classList.add('active'); }
         specificSizeGroup.style.display = 'flex';
         ioSizeGroup.style.display = 'none';
         ioFontGroup.style.display = 'none';
@@ -2063,7 +2026,7 @@ function updateContext(element) {
         focusedSectionType = 'text';
         contextName.textContent = 'Text';
         document.getElementById('ctxRenderMD').classList.add('active');
-        if (isRendered) document.getElementById('ctxUnrenderMD').classList.add('active');
+        if (isRendered) { document.getElementById('ctxUnrenderMD').classList.add('active'); document.getElementById('ctxEditRawParagraph').classList.add('active'); }
         specificSizeGroup.style.display = 'flex';
         ioSizeGroup.style.display = 'none';
         ioFontGroup.style.display = 'none';
@@ -2182,83 +2145,50 @@ async function formatFocusedCode() {
     }
     
     const parserMap = {
-        html: 'html',
-        css: 'css',
-        javascript: 'babel',
-        typescript: 'babel-ts',
-        json: 'json',
-        markdown: 'markdown',
-        yaml: 'yaml',
-        graphql: 'graphql'
+        html: 'html', css: 'css', javascript: 'babel', typescript: 'babel-ts',
+        json: 'json', markdown: 'markdown', yaml: 'yaml', graphql: 'graphql'
     };
-    
-    // C / C++ formatting using ClangFormat
-if (language === 'c' || language === 'cpp') {
-    
-    if (!window.clangFormatReady || !window.clangFormatSource) {
-        alert('ClangFormat is not ready. Please reload the application.');
+    const isCFamily = language === 'c' || language === 'cpp';
+    const parser = parserMap[language];
+    if (!isCFamily && !parser) {
+        alert('This language is not currently supported.');
         return;
     }
     
     try {
         const status = document.getElementById('editStatus');
-        status.textContent = 'Formatting C code...';
-        
-        const filename = language === 'cpp' ? 'main.cpp' : 'main.c';
-        
-        const formatted = window.clangFormatSource(
-            el.textContent,
-            filename,
-            codeTabSize || 4
-        );
-        
-        el.textContent = formatted.trimEnd();
-        
-        updateLineNumbersFor(el);
-        saveState();
-        saveAppData();
-        
-        status.textContent = 'C code formatted successfully!';
-        
-        setTimeout(() => {
-            status.textContent = editMode ? 'Edit ON' : 'View';
-        }, 1800);
-        
-    } catch (error) {
-        console.error('ClangFormat error:', error);
-        alert('C formatting failed: ' + error.message);
-        document.getElementById('editStatus').textContent =
-            editMode ? 'Edit ON' : 'View';
-    }
-    
-    return;
-}
-
-const parser = parserMap[language];
-
-if (!parser) {
-    alert('This language is not currently supported.');
-    return;
-}
-    
-    try {
-        
-        const status = document.getElementById('editStatus');
-        status.textContent = 'Formatting...';
-        
-        const formatted = await window.prettier.format(
-            el.textContent,
-            {
-                parser: parser,
+        status.textContent = isCFamily ? 'Loading C formatter...' : 'Formatting...';
+        let formatted;
+        if (isCFamily) {
+            // Load once, on demand. Awaiting this promise prevents the module/app.js race.
+            if (!window.clangFormatPromise) {
+                window.clangFormatPromise = import('./libs/clang-format/clang-format-web.js')
+                    .then(async module => {
+                        await module.default();
+                        window.clangFormatModule = module;
+                        return module;
+                    }).catch(error => {
+                        window.clangFormatPromise = null;
+                        throw error;
+                    });
+            }
+            const clang = await window.clangFormatPromise;
+            status.textContent = 'Formatting C/C++...';
+            const indent = Math.max(1, Math.min(16, Number(codeTabSize) || 4));
+            const style = `BasedOnStyle: LLVM\nIndentWidth: ${indent}\nTabWidth: ${indent}\nUseTab: Never\nColumnLimit: 80\nBreakBeforeBraces: Attach\nAllowShortIfStatementsOnASingleLine: Never\n`;
+            const filename = language === 'c' ? 'assignment.c' : 'assignment.cpp';
+            formatted = clang.format(el.textContent, filename, style);
+        } else {
+            formatted = await window.prettier.format(el.textContent, {
+                parser,
                 plugins: Object.values(window.prettierPlugins || {}),
                 tabWidth: codeTabSize,
                 useTabs: false,
                 semi: true,
                 singleQuote: false,
                 printWidth: 80
-            }
-        );
-        
+            });
+        }
         el.textContent = formatted.trimEnd();
         
         updateLineNumbersFor(el);
@@ -2274,10 +2204,10 @@ if (!parser) {
         
     } catch (error) {
         
-        console.error('Prettier error:', error);
+        console.error('Code formatter error:', error);
         
         alert(
-            'Formatting failed. Check whether the selected language is correct.\n\n' +
+            'Formatting failed. Check whether the selected language is correct and that the local formatter files are present.\n\n' +
             error.message
         );
         
@@ -2387,7 +2317,9 @@ function buildMarkdownFragment(source) {
             const quote = document.createElement('blockquote');
             while (i < lines.length && /^\s*>/.test(lines[i])) {
                 const p = document.createElement('p');
-                appendMarkdownInline(p, lines[i].replace(/^\s*>\s?/, ''));
+                const rawLine = lines[i].replace(/^\s*>\s?/, '');
+                p.dataset.mdSource = '> ' + rawLine;
+                appendMarkdownInline(p, rawLine);
                 quote.appendChild(p);
                 i++;
             }
@@ -2422,6 +2354,7 @@ function buildMarkdownFragment(source) {
         }
         if (paragraphLines.length) {
             const p = document.createElement('p');
+            p.dataset.mdSource = paragraphLines.join('\n');
             paragraphLines.forEach((part, index) => {
                 if (index) p.appendChild(document.createElement('br'));
                 appendMarkdownInline(p, part);
@@ -2430,6 +2363,7 @@ function buildMarkdownFragment(source) {
         } else {
             // Avoid getting stuck on an unrecognised block marker.
             const p = document.createElement('p');
+            p.dataset.mdSource = line;
             appendMarkdownInline(p, line);
             fragment.appendChild(p);
             i++;
@@ -2487,6 +2421,50 @@ function unrenderFocusedMarkdown() {
     const status = document.getElementById('editStatus');
     status.textContent = 'Markdown restored';
     setTimeout(() => { status.textContent = editMode ? 'Edit ON' : 'View'; }, 1500);
+}
+
+function editFocusedParagraphMarkdown() {
+    const focused = getFocusedElement();
+    const selectionNode = window.getSelection()?.anchorNode;
+    const selectionElement = selectionNode?.nodeType === Node.ELEMENT_NODE ? selectionNode : selectionNode?.parentElement;
+    const paragraph = selectionElement?.closest('p[data-md-source]') || focused?.closest('p[data-md-source]') || (focused?.matches('p[data-md-source]') ? focused : null);
+    if (!paragraph) { alert('Click inside a rendered Markdown paragraph first.'); return; }
+    const edited = prompt('Edit this paragraph as raw Markdown:', paragraph.dataset.mdSource || paragraph.textContent);
+    if (edited === null) return;
+    const fragment = buildMarkdownFragment(edited);
+    const firstReplacement = fragment.firstElementChild || document.createElement('p');
+    if (!fragment.childNodes.length) firstReplacement.textContent = '';
+    if (firstReplacement.tagName === 'P' && !firstReplacement.dataset.mdSource) firstReplacement.dataset.mdSource = edited;
+    paragraph.replaceWith(fragment);
+    if (editMode) {
+        const editableHost = firstReplacement.closest('[contenteditable]') || firstReplacement;
+        if (!editableHost.hasAttribute('contenteditable')) editableHost.setAttribute('contenteditable', 'true');
+    }
+    lastFocusedElement = firstReplacement;
+    selectedBlockElement = firstReplacement;
+    firstReplacement.focus?.();
+    saveState(); saveAppData();
+}
+
+function setContentBorderStyle() {
+    const radius = Math.max(0, Math.min(40, Number(document.getElementById('contentRadius')?.value ?? 8)));
+    const width = Math.max(0, Math.min(12, Number(document.getElementById('contentBorderWidth')?.value ?? 1)));
+    document.documentElement.style.setProperty('--ab-content-radius', radius + 'px');
+    document.documentElement.style.setProperty('--ab-content-border-width', width + 'px');
+    document.querySelectorAll('.code-container, .code-terminal-wrapper, .image-panel, .io-table, .ab-custom-box, .ab-quick-section').forEach(el => {
+        el.style.borderRadius = radius + 'px';
+        el.style.borderWidth = width + 'px';
+    });
+    saveAppData();
+}
+
+function toggleLineNumbers() {
+    const page = document.getElementById('pageContent');
+    const hidden = !page.classList.contains('hide-line-numbers');
+    page.classList.toggle('hide-line-numbers', hidden);
+    const btn = document.getElementById('btnToggleLineNumbers');
+    if (btn) btn.textContent = hidden ? 'Show Numbers' : 'Hide Numbers';
+    saveAppData();
 }
 
 function alignText(alignment) {
@@ -2737,6 +2715,8 @@ function addCustomBox() {
     if (!requireEditModeForBlockAction()) return;
     const box = document.createElement('div');
     box.className = 'ab-custom-box';
+    const placement = document.getElementById('customBoxPlacement')?.value || 'cursor';
+    if (document.getElementById('customBoxCompact')?.checked) box.classList.add('ab-custom-box-compact');
     box.setAttribute('data-ab-block', 'custom-box');
 
     const heading = document.createElement('div');
@@ -2759,7 +2739,17 @@ function addCustomBox() {
     heading.style.fontSize = (document.getElementById('bodySize')?.value || '11') + 'pt';
     body.style.fontFamily = bodyFont;
     body.style.fontSize = (document.getElementById('bodySize')?.value || '11') + 'pt';
-    insertNewBlockAtCursor(box);
+    if (placement === 'cursor') {
+        insertNewBlockAtCursor(box);
+    } else {
+        const page = document.getElementById('pageContent');
+        let anchor = selectedBlockElement || getFocusedElement();
+        let top = anchor && anchor.closest('.ab-custom-box, .ab-quick-section, .code-terminal-wrapper, .code-container, .terminal-container, .io-table, .preview-section, .problem-statement, .algorithm, .discussion, .image-panel, .section-title, .header');
+        if (!top) top = anchor;
+        while (top && top.parentElement && top.parentElement !== page) top = top.parentElement;
+        if (top && top.parentElement === page) page.insertBefore(box, placement === 'before' ? top : top.nextSibling);
+        else insertNewBlockAtCursor(box);
+    }
     focusEditableAtEnd(heading);
     saveState();
     saveAppData();
@@ -3078,7 +3068,8 @@ function resetContent() {
     });
     
     document.getElementById('preserveFormat').checked = true;
-    document.getElementById('wrapCode').checked = true; toggleCodeWrap();
+    document.getElementById('wrapCode').checked = true;
+    toggleCodeWrap();
     document.getElementById('wrapBody').checked = false;
     
     const sideBtn = document.getElementById('btnSideBySide');
@@ -3297,6 +3288,37 @@ document.addEventListener('mousedown', function(e) {
     }
 });
 
+// Preserve spaces typed at the very beginning of a source-code line.
+// Browsers may otherwise collapse/remove leading spaces in contenteditable elements.
+document.addEventListener('beforeinput', function(e) {
+    const codeEl = e.target.closest?.('.code-content');
+    if (!codeEl || !editMode || e.inputType !== 'insertText' || !/^ +$/.test(e.data || '')) return;
+
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (!codeEl.contains(range.startContainer)) return;
+
+    const beforeCaret = range.cloneRange();
+    beforeCaret.selectNodeContents(codeEl);
+    beforeCaret.setEnd(range.startContainer, range.startOffset);
+    const linePrefix = (beforeCaret.toString().replace(/\r/g, '').split('\n').pop() || '');
+    if (!/^\s*$/.test(linePrefix)) return;
+
+    e.preventDefault();
+    range.deleteContents();
+    const indent = document.createElement('span');
+    indent.className = 'code-leading-indent';
+    indent.style.whiteSpace = 'pre';
+    indent.textContent = e.data;
+    range.insertNode(indent);
+    range.setStartAfter(indent);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    codeEl.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
 // ==========================================
 // PRESERVE ORIGINAL CODE FORMATTING ON PASTE
 // ==========================================
@@ -3368,50 +3390,6 @@ document.addEventListener('input', function(e) {
     }
 });
 
-// Preserve spaces typed at the very beginning of a source-code line.
-document.addEventListener('beforeinput', function(e) {
-    const codeEl = e.target.closest?.('.code-content');
-    
-    if (!codeEl || !editMode ||
-        e.inputType !== 'insertText' ||
-        !/^ +$/.test(e.data || '')) return;
-    
-    const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) return;
-    
-    const range = selection.getRangeAt(0);
-    
-    if (!codeEl.contains(range.startContainer)) return;
-    
-    const beforeCaret = range.cloneRange();
-    beforeCaret.selectNodeContents(codeEl);
-    beforeCaret.setEnd(range.startContainer, range.startOffset);
-    
-    const linePrefix = (
-        beforeCaret.toString().replace(/\r/g, '').split('\n').pop() || ''
-    );
-    
-    if (!/^\s*$/.test(linePrefix)) return;
-    
-    e.preventDefault();
-    
-    range.deleteContents();
-    
-    const indent = document.createElement('span');
-    indent.className = 'code-leading-indent';
-    indent.style.whiteSpace = 'pre';
-    indent.textContent = e.data;
-    
-    range.insertNode(indent);
-    range.setStartAfter(indent);
-    range.collapse(true);
-    
-    selection.removeAllRanges();
-    selection.addRange(range);
-    
-    codeEl.dispatchEvent(new Event('input', { bubbles: true }));
-});
-
 // ================================================================
 // SECTION 30: INIT
 // ================================================================
@@ -3435,10 +3413,9 @@ function init() {
             // would discard manual page breaks and other DOM-only edits.
         }, 200);
     }
-    
+    // Apply the checkbox state on first load too (default: code wrapping ON).
     toggleCodeWrap();
-setTimeout(refreshAllLineNumbers, 250);
-
+    setTimeout(refreshAllLineNumbers, 250);
     // Always apply margins (both screen padding and @page rule)
     setTimeout(updatePageMargins, 300);
     

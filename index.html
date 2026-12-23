@@ -48,6 +48,8 @@
             <select id="codeLanguage" title="Select code language"
     style="max-width:145px;">
     <option value="auto">Auto Detect</option>
+    <option value="c">C</option>
+    <option value="cpp">C++</option>
     <option value="html">HTML</option>
     <option value="css">CSS</option>
     <option value="javascript">JavaScript</option>
@@ -56,8 +58,6 @@
     <option value="markdown">Markdown</option>
     <option value="yaml">YAML</option>
     <option value="graphql">GraphQL</option>
-    <option value="c">C</option>
-<option value="cpp">C++</option>
 </select>
 
 <button class="context-btn" id="ctxFormatC"
@@ -65,6 +65,7 @@
             <button class="context-btn" id="ctxFormatAlgo" onclick="formatAlgorithm()">Format Algo</button>
             <button class="context-btn" id="ctxRenderMD" onclick="renderFocusedMarkdown()">Render MD</button>
             <button class="context-btn" id="ctxUnrenderMD" onclick="unrenderFocusedMarkdown()" style="background:#c62828;">Unrender MD</button>
+            <button class="context-btn" id="ctxEditRawParagraph" onclick="editFocusedParagraphMarkdown()" style="background:#ad6500;">Edit Raw Paragraph</button>
             <button class="danger" onclick="insertPageBreak()" style="background:#c62828;">⛔ Page Break</button>
         </div>
         
@@ -73,8 +74,17 @@
             <span class="toolbar-row-label">Blocks</span>
             <button class="context-btn" id="ctxHideBlock" onclick="hideFocusedBlock()" title="Hide the selected content block">Hide Block</button>
             <button class="secondary" id="btnShowHidden" onclick="showHiddenBlocks()" title="View hidden blocks and restore one at the cursor">Show Hidden</button>
+            <select id="customBoxPlacement" title="Custom Box placement"><option value="cursor">At cursor</option><option value="before">Before section</option><option value="after">After section</option></select>
+            <label class="toolbar-mini-check"><input type="checkbox" id="customBoxCompact"> Compact</label>
             <button class="toolbar-action-btn custom-box-action" id="btnAddCustomBox" onclick="addCustomBox()" title="Insert an editable custom content box">+ Custom Box</button>
             <button class="toolbar-action-btn add-section-action" id="btnAddQuickSection" onclick="addQuickSection()" title="Insert a heading and body section">+ Add Section</button>
+        </div>
+
+        <div class="toolbar-row">
+            <span class="toolbar-row-label">Borders</span>
+            <label class="toolbar-mini-control">Radius <input id="contentRadius" type="number" min="0" max="40" value="8" onchange="setContentBorderStyle()"></label>
+            <label class="toolbar-mini-control">Thickness <input id="contentBorderWidth" type="number" min="0" max="12" step="0.5" value="1" onchange="setContentBorderStyle()"></label>
+            <button class="secondary" id="btnToggleLineNumbers" onclick="toggleLineNumbers()">Hide Numbers</button>
         </div>
 
         <!-- Row 4: Table Controls -->
@@ -426,33 +436,6 @@
 <script src="libs/prettier/plugins/markdown.js"></script>
 <script src="libs/prettier/plugins/yaml.js"></script>
 <script src="libs/prettier/plugins/graphql.js"></script>
-<!-- ClangFormat WASM -->
-<script type="module">
-    import init, { format } from './libs/clang-format/clang-format-web.js';
-    
-    try {
-        await init();
-        
-        window.clangFormatReady = true;
-        
-        window.clangFormatSource = function(source, filename, indentWidth) {
-            const config = JSON.stringify({
-                BasedOnStyle: "LLVM",
-                IndentWidth: indentWidth || 4,
-                ColumnLimit: 80,
-                UseTab: "Never"
-            });
-            
-            return format(source, filename, config);
-        };
-        
-        console.log("ClangFormat loaded successfully!");
-        
-    } catch (error) {
-        window.clangFormatReady = false;
-        console.error("ClangFormat loading failed:", error);
-    }
-</script>
 
 <!-- Main application -->
 <script src="js/app.js"></script>

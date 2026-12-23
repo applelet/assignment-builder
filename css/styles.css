@@ -838,14 +838,11 @@
             white-space: pre !important;
         }
         .line-numbers span {
-    display: block;
-    line-height: 1.35em;
-    box-sizing: border-box;
-}
-
-.code-leading-indent {
-    white-space: pre !important;
-}
+            display: block;
+            line-height: 1.35em;
+            box-sizing: border-box;
+        }
+        .code-leading-indent { white-space: pre !important; }
 
         .code-content {
             line-height: 1.35em;
@@ -1255,3 +1252,26 @@
 .ab-imported-section p, .algorithm p { margin: 2pt 0; }
 .ab-imported-section pre, .algorithm pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .terminal-container { border: 1.4px solid #333; border-radius: 8px; overflow: hidden; margin: 5px 0 8px; }
+
+
+/* Batch 8: configurable borders, compact custom boxes and line-number visibility. */
+:root { --ab-content-radius: 8px; --ab-content-border-width: 1px; }
+.code-container, .code-terminal-wrapper, .image-panel, .io-table, .ab-custom-box, .ab-quick-section {
+    border-radius: var(--ab-content-radius) !important;
+    border-width: var(--ab-content-border-width);
+}
+#pageContent.hide-line-numbers .line-numbers { display: none !important; }
+.ab-custom-box-compact .ab-custom-box-title { padding: 0 !important; }
+.ab-custom-box-compact .ab-custom-box-body { padding: 0 !important; min-height: 0 !important; }
+.toolbar-mini-control { display:inline-flex; align-items:center; gap:3px; color:#ddd; font-size:10px; }
+.toolbar-mini-control input { width:44px; min-width:44px; height:22px; padding:2px; }
+.toolbar-mini-check { display:inline-flex; align-items:center; gap:3px; color:#ddd; font-size:10px; }
+#customBoxPlacement { max-width:110px; font-size:10px; }
+@media print {
+  #pageContent .editor-active, #pageContent [contenteditable="true"]:focus {
+    opacity:1 !important; filter:none !important; background-color:transparent !important;
+    color:inherit !important; outline:none !important; box-shadow:none !important;
+  }
+  #pageContent .editor-active * { opacity:1 !important; filter:none !important; }
+  #pageContent.hide-line-numbers .line-numbers { display:none !important; }
+}
